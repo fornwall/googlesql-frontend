@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  GOOGLESQL_COMMIT: 99c4ca725353518a15eb81b119bffabd0fa6d27d
+  GOOGLESQL_COMMIT: 289c4bc6cf6e134129a032ccb2e4f849e000279c
   LLVM_MAJOR: "21"
 
 jobs:
