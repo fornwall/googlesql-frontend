@@ -568,7 +568,7 @@
     "@@googlesql+//bazel:http_archive_deps.bzl%googlesql_http_archive_deps": {
       "general": {
         "bzlTransitiveDigest": "VxoyOmqWPeZjOwUm08B5Qxkw453K3Tethp1r4MCtuI0=",
-        "usagesDigest": "XpnE+V6pIjqHxI+VzGqeciQtoRhy6NC+8RkIphF6Upo=",
+        "usagesDigest": "mLwEb8eXtRk3dsgvPRo/XwAN06DkHmeB5LAELPSVioc=",
         "recordedInputs": [
           "REPO_MAPPING:googlesql+,bazel_tools bazel_tools"
         ],
