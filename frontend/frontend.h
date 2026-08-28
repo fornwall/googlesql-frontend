@@ -18,7 +18,7 @@
 namespace googlesql_frontend {
 
 inline constexpr int kProtocolVersion = 1;
-inline constexpr absl::string_view kVersion = "0.7.0";
+inline constexpr absl::string_view kVersion = "0.8.0";
 inline constexpr absl::string_view kGoogleSqlCommit =
     "289c4bc6cf6e134129a032ccb2e4f849e000279c";
 
