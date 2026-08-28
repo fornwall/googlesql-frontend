@@ -1,0 +1,36 @@
+From 7c8befdef0ac8eb063d1d552d83983ac595771db Mon Sep 17 00:00:00 2001
+From: Fredrik Fornwall <fredrik@fornwall.net>
+Date: Fri, 28 Aug 2026 03:07:27 +0200
+Subject: [PATCH] Compare rather than assign in the sample catalog's ArgBuilder
+
+ArgBuilder::Build checks that a builder carrying a concrete Type also
+carries ARG_KIND_EXPR_FIXED, but writes `kind_ = ARG_KIND_EXPR_FIXED`
+where `==` was meant. std::optional's operator bool is then what
+ABSL_CHECK tests, and it is true for every value the assignment could
+have stored, so the check can never fail and it overwrites kind_ on the
+way past.
+
+The comparison holds today: Type(), and String()/Int64()/Bool() through
+it, are the only writers of type_ and each sets ARG_KIND_EXPR_FIXED,
+while T1(), T2() and Any() leave type_ null. So this restores an
+assertion rather than introducing one.
+
+Signed-off-by: Fredrik Fornwall <fredrik@fornwall.net>
+---
+ googlesql/testdata/sample_catalog_impl.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/googlesql/testdata/sample_catalog_impl.cc b/googlesql/testdata/sample_catalog_impl.cc
+index 7d393b54..ad82c1c4 100644
+--- a/googlesql/testdata/sample_catalog_impl.cc
++++ b/googlesql/testdata/sample_catalog_impl.cc
+@@ -230,7 +230,7 @@ class ArgBuilder {
+   FunctionArgumentType Build() && {
+     ABSL_CHECK(kind_.has_value());
+     if (type_ != nullptr) {
+-      ABSL_CHECK(kind_ = ARG_KIND_EXPR_FIXED);
++      ABSL_CHECK(kind_ == ARG_KIND_EXPR_FIXED);
+       return FunctionArgumentType(type_, options_);
+     } else {
+       return FunctionArgumentType(*kind_, options_);
+

@@ -1,0 +1,201 @@
+From 7b222fc9e33ff019ddbfc99ad21ab41ab900063b Mon Sep 17 00:00:00 2001
+From: Fredrik Fornwall <fredrik@fornwall.net>
+Date: Fri, 28 Aug 2026 03:07:15 +0200
+Subject: [PATCH] Return a status from the sample catalog's loaders instead of
+ aborting
+
+SampleCatalogImpl::LoadCatalogImpl returns absl::Status and propagates
+failures with RETURN_IF_ERROR_UNLESS_DBG in 32 places, but a few loaders
+on the same path still end in a fatal check. GOOGLESQL_CHECK_OK is
+ABSL_CHECK_EQ (base/status.h:25), which aborts in every build mode, so a
+fixture that cannot be built under the caller's LanguageOptions kills the
+process rather than returning the error LoadCatalogImpl is declared to
+return. That is fine for a test binary that builds one catalog and exits.
+It is not fine for a long-lived process that builds the sample catalog on
+behalf of a request: one unusual language configuration takes down every
+other request with it.
+
+The reachable case is LoadViews. It resolves fourteen CREATE VIEW
+statements through AddViewFromCreateView, and Resolver::ResolveStatement
+rejects every statement outright when FEATURE_SPANNER_LEGACY_DDL is
+enabled (analyzer/resolver_stmt.cc:398), so the first view fails and the
+GOOGLESQL_CHECK_OK around it aborts.
+
+- LoadViews returns absl::Status, its add_view lambda returns a status
+  instead of checking one, and its callers use the file's existing
+  RETURN_IF_ERROR_UNLESS_DBG convention.
+- LoadTables' pseudo-column AddColumn and LoadFunctions' numeric type
+  parameters return their errors rather than aborting.
+- The post-resolution argument constraint callback already returns
+  absl::Status, so its ABSL_CHECK becomes GOOGLESQL_RET_CHECK; that one runs
+  during query analysis rather than catalog construction, where an abort
+  is even less recoverable.
+
+The checks left alone are the ones that cannot be converted without
+changing a signature that is not on the failure path: ArgBuilder::Build
+returns a value, RegisterForSampleCatalog is a constructor, the argument
+constraint callback at LoadFunctions2 returns std::string, and the
+registered catalog lambdas return void. None of those depend on
+LanguageOptions.
+
+Signed-off-by: Fredrik Fornwall <fredrik@fornwall.net>
+---
+ googlesql/testdata/sample_catalog_impl.cc | 79 ++++++++++++-----------
+ googlesql/testdata/sample_catalog_impl.h  |  2 +-
+ 2 files changed, 44 insertions(+), 37 deletions(-)
+
+diff --git a/googlesql/testdata/sample_catalog_impl.cc b/googlesql/testdata/sample_catalog_impl.cc
+index b72138dd..7d393b54 100644
+--- a/googlesql/testdata/sample_catalog_impl.cc
++++ b/googlesql/testdata/sample_catalog_impl.cc
+@@ -755,7 +755,7 @@ absl::Status SampleCatalogImpl::LoadCatalogImpl(
+   LoadConnections();
+   LoadSequences();
+   RETURN_IF_ERROR_UNLESS_DBG(LoadProtoTables());
+-  LoadViews(language_options);
++  RETURN_IF_ERROR_UNLESS_DBG(LoadViews(language_options));
+   RETURN_IF_ERROR_UNLESS_DBG(LoadNestedCatalogs());
+   RETURN_IF_ERROR_UNLESS_DBG(LoadFunctions());
+   RETURN_IF_ERROR_UNLESS_DBG(LoadFunctions2());
+@@ -2309,7 +2309,7 @@ absl::Status SampleCatalogImpl::LoadTables() {
+   // Table for testing passthrough tvfs with pseudo column.
+   auto* passthrough_table_pc = new SimpleTable(
+       "PassthroughTableWithPseudoColumn", {{"b", types_->get_int64()}});
+-  GOOGLESQL_CHECK_OK(passthrough_table_pc->AddColumn(
++  GOOGLESQL_RETURN_IF_ERROR(passthrough_table_pc->AddColumn(
+       new SimpleColumn("PassthroughTableWithPseudoColumn", "_PSEUDO",
+                        types_->get_int64(),
+                        /*is_pseudo_column=*/true),
+@@ -3725,7 +3725,8 @@ absl::Status SampleCatalogImpl::LoadProtoTables() {
+   return absl::OkStatus();
+ }
+ 
+-void SampleCatalogImpl::LoadViews(const LanguageOptions& language_options) {
++absl::Status SampleCatalogImpl::LoadViews(
++    const LanguageOptions& language_options) {
+   // Ensure the language options used allow CREATE FUNCTION
+   LanguageOptions language = language_options;
+   language.AddSupportedStatementKind(RESOLVED_CREATE_VIEW_STMT);
+@@ -3733,53 +3734,58 @@ void SampleCatalogImpl::LoadViews(const LanguageOptions& language_options) {
+   AnalyzerOptions analyzer_options;
+   analyzer_options.set_language(language);
+ 
+-  auto add_view = [&analyzer_options, this](absl::string_view create_view) {
++  auto add_view = [&analyzer_options,
++                   this](absl::string_view create_view) -> absl::Status {
+     std::unique_ptr<const AnalyzerOutput> analyzer_output;
+-    GOOGLESQL_CHECK_OK(AddViewFromCreateView(create_view, analyzer_options,
+-                                   /*allow_non_temp=*/true, analyzer_output,
+-                                   *catalog_));
++    GOOGLESQL_RETURN_IF_ERROR(
++        AddViewFromCreateView(create_view, analyzer_options,
++                              /*allow_non_temp=*/true, analyzer_output,
++                              *catalog_));
+     sql_object_artifacts_.emplace_back(std::move(analyzer_output));
++    return absl::OkStatus();
+   };
+-  add_view("CREATE VIEW TwoIntsView SQL SECURITY INVOKER AS SELECT 1 a, 2 b;");
+-  add_view(
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
++      "CREATE VIEW TwoIntsView SQL SECURITY INVOKER AS SELECT 1 a, 2 b;"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW UnprojectedColumnView SQL SECURITY INVOKER AS "
+-      "SELECT a, b FROM (SELECT 1 AS a, 2 AS b, 3 AS c);");
+-  add_view(
++      "SELECT a, b FROM (SELECT 1 AS a, 2 AS b, 3 AS c);"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW ColumnListView(a, b) SQL SECURITY INVOKER AS "
+-      "SELECT 1, 2;");
+-  add_view(
++      "SELECT 1, 2;"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW CteView SQL SECURITY INVOKER AS "
+-      "WITH t AS (SELECT 1 a, 2 b) SELECT * FROM t;");
+-  add_view(
++      "WITH t AS (SELECT 1 a, 2 b) SELECT * FROM t;"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW OneStructView SQL SECURITY INVOKER AS "
+-      "SELECT STRUCT(1 AS a, 2 AS b) AS ab;");
+-  add_view(
++      "SELECT STRUCT(1 AS a, 2 AS b) AS ab;"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW AsStructView SQL SECURITY INVOKER AS "
+-      "SELECT AS STRUCT 1 a, 2 b;");
+-  add_view(
++      "SELECT AS STRUCT 1 a, 2 b;"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW OneScalarView SQL SECURITY INVOKER AS "
+-      "SELECT '123' AS ab");
+-  add_view(
++      "SELECT '123' AS ab"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW AsScalarView SQL SECURITY INVOKER AS "
+-      "SELECT AS VALUE '123'");
+-  add_view(
++      "SELECT AS VALUE '123'"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW ScanTableView SQL SECURITY INVOKER AS "
+-      "SELECT key AS a, value AS b FROM TwoIntegers;");
+-  add_view(
++      "SELECT key AS a, value AS b FROM TwoIntegers;"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW ScanViewView SQL SECURITY INVOKER AS "
+-      "SELECT a, 'b' AS b FROM ScanTableView;");
+-  add_view(
++      "SELECT a, 'b' AS b FROM ScanTableView;"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW UnspecifiedRightsView SQL SECURITY DEFINER AS "
+-      "SELECT 1 AS a;");
+-  add_view(
++      "SELECT 1 AS a;"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW DefinerRightsView SQL SECURITY DEFINER AS "
+-      "SELECT 1 AS a, 'x' AS b, false AS c;");
+-  add_view(
++      "SELECT 1 AS a, 'x' AS b, false AS c;"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW DuplicateColumnsView SQL SECURITY INVOKER AS "
+-      "SELECT key AS k1, key AS k2, key as k3 FROM KeyValue");
+-  add_view(
++      "SELECT key AS k1, key AS k2, key as k3 FROM KeyValue"));
++  RETURN_IF_ERROR_UNLESS_DBG(add_view(
+       "CREATE VIEW DuplicateColumnsDefinerView SQL SECURITY DEFINER AS "
+-      "SELECT key AS k1, key AS k2, key as k3 FROM KeyValue");
++      "SELECT key AS k1, key AS k2, key as k3 FROM KeyValue"));
++  return absl::OkStatus();
+ }
+ 
+ absl::Status SampleCatalogImpl::LoadNestedCatalogs() {
+@@ -4228,7 +4234,7 @@ absl::Status SampleCatalogImpl::LoadFunctions() {
+     auto type_param_or_error =
+         googlesql::TypeParameters::MakeNumericTypeParameters(
+             numeric_type_param_proto);
+-    GOOGLESQL_CHECK_OK(type_param_or_error.status());
++    GOOGLESQL_RETURN_IF_ERROR(type_param_or_error.status());
+     googlesql::TypeParameters type_param =
+         std::move(type_param_or_error).value();
+     googlesql::TypeModifiers type_modifiers =
+@@ -5281,7 +5287,8 @@ absl::Status SampleCatalogImpl::LoadFunctions2() {
+          absl::Span<const InputArgumentType> arguments,
+          const LanguageOptions& language_options) -> absl::Status {
+     for (int i = 0; i < arguments.size(); ++i) {
+-      ABSL_CHECK(arguments[i].type()->Equals(signature.ConcreteArgumentType(i)));
++      GOOGLESQL_RET_CHECK(
++          arguments[i].type()->Equals(signature.ConcreteArgumentType(i)));
+       if (!arguments[i].type()->IsInt64() || !arguments[i].is_literal()) {
+         continue;
+       }
+diff --git a/googlesql/testdata/sample_catalog_impl.h b/googlesql/testdata/sample_catalog_impl.h
+index 02539ed4..14820df6 100644
+--- a/googlesql/testdata/sample_catalog_impl.h
++++ b/googlesql/testdata/sample_catalog_impl.h
+@@ -120,7 +120,7 @@ class SampleCatalogImpl {
+   absl::Status LoadInvalidMeasureTables(AnalyzerOptions& analyzer_options);
+   absl::Status LoadRowTypeMeasureTables(const LanguageOptions& language_options,
+                                         AnalyzerOptions& analyzer_options);
+-  void LoadViews(const LanguageOptions& language_options);
++  absl::Status LoadViews(const LanguageOptions& language_options);
+   absl::Status LoadNestedCatalogs();
+ 
+   absl::Status AddTableWithMeasures(
+

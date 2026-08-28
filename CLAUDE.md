@@ -20,10 +20,13 @@ unrelated projects or external implementation history.
 ## Source and build invariants
 
 - `MODULE.bazel` pins the exact GoogleSQL commit recorded in `GOOGLESQL_COMMIT`.
-- The GoogleSQL archive applies exactly
-  `patches/googlesql/pull-5.patch`. Do not add, replace, or edit upstream
+- The GoogleSQL archive applies exactly the patches in `patches/googlesql/`,
+  in the order `MODULE.bazel` lists them. Do not add, replace, or edit upstream
   patches unless the task explicitly requires it.
-- The patch checksum is enforced by the release workflow.
+- Every patch is named by `scripts/check-version.py` and carries a behavioural
+  guard in `frontend/frontend_test.cc`, because nothing else in the repository
+  notices a patch that stops being applied.
+- The patch checksums are enforced by the release workflow.
 - Bazel is pinned by `.bazelversion`; CI and releases compile with LLVM 21.
 - Release platforms are Linux x86-64 and macOS arm64 only.
 - Do not edit generated `bazel-*` trees or fetched external repositories.

@@ -45,13 +45,19 @@ jobs:
             python3 scripts/check-version.py --tag "$GITHUB_REF_NAME"
           fi
           test "$(cat .bazelversion)" = "9.2.0"
-          if command -v sha256sum >/dev/null; then
-            patch_sha="$(sha256sum patches/googlesql/pull-5.patch | cut -d' ' -f1)"
-          else
-            patch_sha="$(shasum -a 256 patches/googlesql/pull-5.patch | cut -d' ' -f1)"
-          fi
-          test "$patch_sha" = \
+          sha256() {
+            if command -v sha256sum >/dev/null; then
+              sha256sum "$1" | cut -d' ' -f1
+            else
+              shasum -a 256 "$1" | cut -d' ' -f1
+            fi
+          }
+          test "$(sha256 patches/googlesql/pull-5.patch)" = \
             5e3a6c8140fe25e247126d1b76dc3d9d7376926cd2ee35167ee52c9e452e6911
+          test "$(sha256 patches/googlesql/sample-catalog-status.patch)" = \
+            e485343b67a4afd244497b0189fa19d6591b9e96ee551d7abdf9176388870fa6
+          test "$(sha256 patches/googlesql/sample-catalog-argbuilder.patch)" = \
+            397fe1e5d6433a38ffa96fe9e3d585d432f7309208b4e57c29ac7c9f333cabb3
 
       - name: Install toolchain (Linux)
         if: matrix.kind == 'linux'
@@ -146,7 +152,7 @@ jobs:
           {
             echo "package: $name"
             echo "source: $GITHUB_REPOSITORY@$GITHUB_SHA"
-            echo "googlesql: google/googlesql@$GOOGLESQL_COMMIT (+ pull-5.patch)"
+            echo "googlesql: google/googlesql@$GOOGLESQL_COMMIT (+ pull-5.patch, sample-catalog-status.patch, sample-catalog-argbuilder.patch)"
             echo "build: bazel build -c opt //frontend:googlesql-frontend"
             cat dist/toolchain.txt
           } > dist/BUILDINFO.txt

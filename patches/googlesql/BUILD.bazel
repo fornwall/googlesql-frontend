@@ -1,1 +1,5 @@
-exports_files(["pull-5.patch"])
+exports_files([
+    "pull-5.patch",
+    "sample-catalog-argbuilder.patch",
+    "sample-catalog-status.patch",
+])

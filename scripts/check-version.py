@@ -9,8 +9,12 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PATCH_PATH = "patches/googlesql/pull-5.patch"
-PATCH_LABEL = "//patches/googlesql:pull-5.patch"
+PATCH_PATHS = (
+    "patches/googlesql/pull-5.patch",
+    "patches/googlesql/sample-catalog-status.patch",
+    "patches/googlesql/sample-catalog-argbuilder.patch",
+)
+PATCH_LABELS = ["//{}:{}".format(*path.rsplit("/", 1)) for path in PATCH_PATHS]
 
 
 def read_one_line(name: str) -> str:
@@ -54,23 +58,27 @@ require(
 require(rf"googlesql-{re.escape(commit)}", module, "MODULE.bazel")
 require(rf"/archive/{re.escape(commit)}\.tar\.gz", module, "MODULE.bazel")
 
-# The GoogleSQL archive applies exactly one patch, and nothing else in the
-# repository notices if that line is deleted: the tree still builds, and a
-# default fastbuild test run still passes, because the defect the patch fixes
-# only exists once NDEBUG is defined. The optimized builds CI and releases ship
-# would then compute wrong analyzer results while BUILDINFO.txt still advertises
-# the patch. Assert the declaration itself, here, before anything compiles.
+# The GoogleSQL archive applies exactly these patches, and nothing else in the
+# repository notices if one of those lines is deleted: the tree still builds,
+# and a default fastbuild test run still passes, because pull-5 fixes a defect
+# that only exists once NDEBUG is defined and the sample-catalog patches only
+# change what happens on a path CI does not otherwise walk. The optimized
+# builds CI and releases ship would then compute wrong analyzer results, or
+# abort a process where they should answer an error, while BUILDINFO.txt still
+# advertises the patch. Assert the declaration itself, here, before anything
+# compiles.
 require(r"^\s*patch_strip = 1,$", module, "MODULE.bazel")
-declared = re.search(r"^\s*patches = \[([^\]]*)\],$", module, flags=re.MULTILINE)
+declared = re.search(r"patches = \[(.*?)\],$", module, flags=re.MULTILINE | re.DOTALL)
 if declared is None:
     raise SystemExit("MODULE.bazel does not declare a patches list for googlesql")
 applied = re.findall(r'"([^"]*)"', declared.group(1))
-if applied != [PATCH_LABEL]:
+if applied != PATCH_LABELS:
     raise SystemExit(
-        f"MODULE.bazel must apply exactly [{PATCH_LABEL!r}], not {applied!r}"
+        f"MODULE.bazel must apply exactly {PATCH_LABELS!r}, not {applied!r}"
     )
-if not (ROOT / PATCH_PATH).is_file():
-    raise SystemExit(f"{PATCH_PATH} is referenced by MODULE.bazel but missing")
+for path in PATCH_PATHS:
+    if not (ROOT / path).is_file():
+        raise SystemExit(f"{path} is referenced by MODULE.bazel but missing")
 
 # An archive_override without an integrity hash fetches whatever the URL serves.
 require(r'^\s*integrity = "sha256-[A-Za-z0-9+/]+=*",$', module, "MODULE.bazel")
@@ -96,5 +104,6 @@ if args.tag is not None and args.tag != f"v{version}":
     raise SystemExit(f"release tag {args.tag!r} must equal 'v{version}'")
 
 print(
-    f"versions agree: googlesql-frontend {version}, googlesql {commit} + {PATCH_PATH}"
+    f"versions agree: googlesql-frontend {version}, googlesql {commit} + "
+    + ", ".join(PATCH_PATHS)
 )

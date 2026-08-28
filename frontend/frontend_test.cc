@@ -4,8 +4,13 @@
 #include <string>
 #include <vector>
 
+#include "absl/status/status.h"
 #include "frontend/protocol.pb.h"
 #include "google/protobuf/util/json_util.h"
+#include "googlesql/public/builtin_function_options.h"
+#include "googlesql/public/language_options.h"
+#include "googlesql/public/options.pb.h"
+#include "googlesql/testdata/sample_catalog_impl.h"
 #include "gtest/gtest.h"
 
 namespace googlesql_frontend {
@@ -331,6 +336,25 @@ TEST(FrontendTest, SampleCatalogSurvivesSpannerDdlLanguageMode) {
       2);
   ASSERT_TRUE(next.ok) << next.output;
   EXPECT_EQ(ParseResponse(next.output).id(), "two");
+}
+
+TEST(FrontendTest, SampleCatalogLoadAnswersInsteadOfAborting) {
+  // patches/googlesql/sample-catalog-status.patch. Spanner DDL mode makes the
+  // resolver reject every statement, so SampleCatalogImpl's fourteen fixture
+  // views fail to resolve while the catalog is being built. Unpatched, the
+  // GOOGLESQL_CHECK_OK around that resolution aborts the process instead of
+  // returning the status LoadCatalogImpl is declared to return -- which for a
+  // stream that serves many requests takes every later request down with it.
+  // Frontend::ProcessLine cannot reach this: the CATALOG_SAMPLE case disables
+  // the feature while it constructs the fixtures, which is the workaround this
+  // patch makes unnecessary rather than the behaviour under test.
+  googlesql::LanguageOptions language;
+  language.EnableLanguageFeature(googlesql::FEATURE_SPANNER_LEGACY_DDL);
+  googlesql::SampleCatalogImpl catalog;
+  absl::Status status =
+      catalog.LoadCatalogImpl(googlesql::BuiltinFunctionOptions(language));
+  EXPECT_FALSE(status.ok());
+  EXPECT_NE(status.message().find("Spanner DDL"), std::string::npos) << status;
 }
 
 TEST(FrontendTest, SampleCatalogPrevalidatesAnalyzerOptions) {
