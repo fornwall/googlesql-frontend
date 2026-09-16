@@ -20,7 +20,7 @@ namespace googlesql_frontend {
 inline constexpr int kProtocolVersion = 1;
 inline constexpr absl::string_view kVersion = "0.10.0";
 inline constexpr absl::string_view kGoogleSqlCommit =
-    "f52731d52c4d5b67eff3c7649520f8569ab3c658";
+    "d82db99a923a46571f543a13899dc791a7b6f743";
 
 // The named catalog most recently built for a Frontend, held so that a stream
 // of requests naming the same one is answered from a single build.

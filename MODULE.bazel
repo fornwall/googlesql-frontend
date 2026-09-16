@@ -3,18 +3,18 @@ module(
     version = "0.10.0",
 )
 
-bazel_dep(name = "googlesql", version = "2026.9.1")
+bazel_dep(name = "googlesql", version = "2026.9.2")
 archive_override(
     module_name = "googlesql",
-    integrity = "sha256-wyew1vuNG8+IxGI29QVuriGP0CaBGEemd2Qspv2l/Do=",
+    integrity = "sha256-5uW1cQz1pyV/pxOyAV3yExG55kBFh1zz80WxemdGV5o=",
     patch_strip = 1,
     patches = [
         "//patches/googlesql:pull-5.patch",
         "//patches/googlesql:sample-catalog-status.patch",
         "//patches/googlesql:sample-catalog-argbuilder.patch",
     ],
-    strip_prefix = "googlesql-f52731d52c4d5b67eff3c7649520f8569ab3c658",
-    urls = ["https://github.com/google/googlesql/archive/f52731d52c4d5b67eff3c7649520f8569ab3c658.tar.gz"],
+    strip_prefix = "googlesql-d82db99a923a46571f543a13899dc791a7b6f743",
+    urls = ["https://github.com/google/googlesql/archive/d82db99a923a46571f543a13899dc791a7b6f743.tar.gz"],
 )
 
 bazel_dep(name = "abseil-cpp", version = "20260107.0", repo_name = "com_google_absl")
