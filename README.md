@@ -586,8 +586,8 @@ uv run --with 'jsonschema>=4.23,<5' python3 scripts/validate-schemas.py \
 
 ## Build
 
-The repository pins Bazel 9.2.0 and builds GoogleSQL as C++20. A local release
-build with Clang is:
+The repository pins Bazel 9.3.1 and builds GoogleSQL as C++20. CI and releases
+use LLVM 22. A local release build with Clang is:
 
 ```sh
 bazel build -c opt \

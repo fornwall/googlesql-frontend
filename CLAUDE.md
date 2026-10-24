@@ -27,7 +27,7 @@ unrelated projects or external implementation history.
   guard in `frontend/frontend_test.cc`, because nothing else in the repository
   notices a patch that stops being applied.
 - The patch checksums are enforced by the release workflow.
-- Bazel is pinned by `.bazelversion`; CI and releases compile with LLVM 21.
+- Bazel is pinned by `.bazelversion`; CI and releases compile with LLVM 22.
 - Release platforms are Linux x86-64 and macOS arm64 only.
 - Do not edit generated `bazel-*` trees or fetched external repositories.
 
@@ -35,12 +35,12 @@ Representative local verification:
 
 ```sh
 bazelisk test -c opt \
-  --repo_env=CC=/usr/bin/clang-21 \
-  --repo_env=CXX=/usr/bin/clang++-21 \
+  --repo_env=CC=/usr/bin/clang-22 \
+  --repo_env=CXX=/usr/bin/clang++-22 \
   --test_output=errors //...
 bazelisk build -c opt \
-  --repo_env=CC=/usr/bin/clang-21 \
-  --repo_env=CXX=/usr/bin/clang++-21 \
+  --repo_env=CC=/usr/bin/clang-22 \
+  --repo_env=CXX=/usr/bin/clang++-22 \
   //frontend:googlesql-frontend
 ```
 

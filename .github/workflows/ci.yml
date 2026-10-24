@@ -15,7 +15,7 @@ env:
   # the compiler's full version rather than this one: the autodetected
   # toolchain is not an input to any action, so a point release within the
   # major has to invalidate the cached objects explicitly.
-  LLVM_MAJOR: "21"
+  LLVM_MAJOR: "22"
 
 jobs:
   actionlint:

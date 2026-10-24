@@ -9,8 +9,8 @@ permissions:
   contents: write
 
 env:
-  GOOGLESQL_COMMIT: 81c15b796138185c046aefe852321011fdf96615
-  LLVM_MAJOR: "21"
+  GOOGLESQL_COMMIT: a09b0bd95dd55dba9478eb8f20a3971bc9e30b70
+  LLVM_MAJOR: "22"
 
 jobs:
   build:
@@ -44,7 +44,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             python3 scripts/check-version.py --tag "$GITHUB_REF_NAME"
           fi
-          test "$(cat .bazelversion)" = "9.2.0"
+          test "$(cat .bazelversion)" = "9.3.1"
           sha256() {
             if command -v sha256sum >/dev/null; then
               sha256sum "$1" | cut -d' ' -f1
