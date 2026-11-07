@@ -1,27 +1,27 @@
 module(
     name = "googlesql_frontend",
-    version = "0.12.0",
+    version = "0.13.0",
 )
 
-bazel_dep(name = "googlesql", version = "2026.10.3")
+bazel_dep(name = "googlesql", version = "2026.11.1")
 archive_override(
     module_name = "googlesql",
-    integrity = "sha256-yXAfzTH26zOCZotcJIC94PEhlPELBtIeVsTZSCP5qik=",
+    integrity = "sha256-tA80E33jfswGjjPXdecO1fkObCDB+FXaMxALtmd7oww=",
     patch_strip = 1,
     patches = [
         "//patches/googlesql:pull-5.patch",
         "//patches/googlesql:sample-catalog-status.patch",
         "//patches/googlesql:sample-catalog-argbuilder.patch",
     ],
-    strip_prefix = "googlesql-a09b0bd95dd55dba9478eb8f20a3971bc9e30b70",
-    urls = ["https://github.com/google/googlesql/archive/a09b0bd95dd55dba9478eb8f20a3971bc9e30b70.tar.gz"],
+    strip_prefix = "googlesql-d48c569aebd63870ff6acecf08b6611015ef1d9d",
+    urls = ["https://github.com/google/googlesql/archive/d48c569aebd63870ff6acecf08b6611015ef1d9d.tar.gz"],
 )
 
-bazel_dep(name = "abseil-cpp", version = "20260107.0", repo_name = "com_google_absl")
-bazel_dep(name = "googletest", version = "1.17.0", repo_name = "com_google_googletest")
-bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "abseil-cpp", version = "20260526.0", repo_name = "com_google_absl")
+bazel_dep(name = "googletest", version = "1.17.0.bcr.2", repo_name = "com_google_googletest")
+bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "protobuf", version = "33.5", repo_name = "com_google_protobuf")
-bazel_dep(name = "rules_cc", version = "0.2.17")
+bazel_dep(name = "rules_cc", version = "0.2.18")
 bazel_dep(name = "rules_python", version = "1.7.0")
 
 # GoogleSQL's default ICU repository builds ICU through Autotools. Replace it
