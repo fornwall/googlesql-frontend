@@ -3,26 +3,36 @@ module(
     version = "0.13.0",
 )
 
-bazel_dep(name = "googlesql", version = "2026.11.1")
+bazel_dep(name = "googlesql", version = "2026.12.1")
 archive_override(
     module_name = "googlesql",
-    integrity = "sha256-tA80E33jfswGjjPXdecO1fkObCDB+FXaMxALtmd7oww=",
+    integrity = "sha256-FDKhqXEu61I4xWXpDS4Be+kikXGXgSWBps2CTv8sAnA=",
     patch_strip = 1,
     patches = [
         "//patches/googlesql:pull-5.patch",
         "//patches/googlesql:sample-catalog-status.patch",
         "//patches/googlesql:sample-catalog-argbuilder.patch",
     ],
-    strip_prefix = "googlesql-d48c569aebd63870ff6acecf08b6611015ef1d9d",
-    urls = ["https://github.com/google/googlesql/archive/d48c569aebd63870ff6acecf08b6611015ef1d9d.tar.gz"],
+    strip_prefix = "googlesql-7a2dc7f58effd544ad61527605dbbe96685835e4",
+    urls = ["https://github.com/google/googlesql/archive/7a2dc7f58effd544ad61527605dbbe96685835e4.tar.gz"],
 )
 
-bazel_dep(name = "abseil-cpp", version = "20260526.0", repo_name = "com_google_absl")
-bazel_dep(name = "googletest", version = "1.17.0.bcr.2", repo_name = "com_google_googletest")
+bazel_dep(name = "abseil-cpp", version = "20260817.0", repo_name = "com_google_absl")
+bazel_dep(name = "googletest", version = "1.18.0", repo_name = "com_google_googletest")
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "protobuf", version = "33.5", repo_name = "com_google_protobuf")
-bazel_dep(name = "rules_cc", version = "0.2.18")
-bazel_dep(name = "rules_python", version = "1.7.0")
+bazel_dep(name = "protobuf", version = "37.0-rc3", repo_name = "com_google_protobuf")
+bazel_dep(name = "rules_cc", version = "0.2.22")
+bazel_dep(name = "rules_python", version = "2.4.1")
+
+# GoogleSQL generates its resolved AST and parser sources with Jinja templates.
+# The wheels its pip hub resolves are for Python 3.11 only, and the default
+# toolchain it registers for that takes effect only in the root module, so the
+# default is set here to match.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    is_default = True,
+    python_version = "3.11",
+)
 
 # GoogleSQL's default ICU repository builds ICU through Autotools. Replace it
 # with a native Bazel build so the same dependency graph works on Linux and

@@ -49,9 +49,9 @@ index b72138dd..7d393b54 100644
 --- a/googlesql/testdata/sample_catalog_impl.cc
 +++ b/googlesql/testdata/sample_catalog_impl.cc
 @@ -755,7 +755,7 @@ absl::Status SampleCatalogImpl::LoadCatalogImpl(
-   LoadConnections();
    LoadSequences();
    RETURN_IF_ERROR_UNLESS_DBG(LoadProtoTables());
+   LoadStringLiteralTables();
 -  LoadViews(language_options);
 +  RETURN_IF_ERROR_UNLESS_DBG(LoadViews(language_options));
    RETURN_IF_ERROR_UNLESS_DBG(LoadNestedCatalogs());

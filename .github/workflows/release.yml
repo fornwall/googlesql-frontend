@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  GOOGLESQL_COMMIT: d48c569aebd63870ff6acecf08b6611015ef1d9d
+  GOOGLESQL_COMMIT: 7a2dc7f58effd544ad61527605dbbe96685835e4
   LLVM_MAJOR: "22"
 
 jobs:
@@ -55,7 +55,7 @@ jobs:
           test "$(sha256 patches/googlesql/pull-5.patch)" = \
             5e3a6c8140fe25e247126d1b76dc3d9d7376926cd2ee35167ee52c9e452e6911
           test "$(sha256 patches/googlesql/sample-catalog-status.patch)" = \
-            e485343b67a4afd244497b0189fa19d6591b9e96ee551d7abdf9176388870fa6
+            942911d47f06e6611d736c59c184aae47f8687c91c7dddc7dd7c88a350bbb9ed
           test "$(sha256 patches/googlesql/sample-catalog-argbuilder.patch)" = \
             397fe1e5d6433a38ffa96fe9e3d585d432f7309208b4e57c29ac7c9f333cabb3
 
