@@ -30,3 +30,9 @@ build --check_visibility=false
 # GoogleSQL's local_service package declares Java targets beside its C++
 # targets. Bazel 9 needs these native providers and rules explicitly loaded.
 common --incompatible_autoload_externally=+ProtoInfo,+CcInfo,+JavaInfo,+JavaPluginInfo,+proto_library,+cc_library,+cc_binary,+cc_test,+cc_import,+cc_proto_library,+cc_shared_library,+java_library,+java_binary,+java_test,+java_import,+java_plugin,+java_proto_library,+java_lite_proto_library
+
+# The dependency graph registers Android SDK toolchains, so analysis fetches an
+# SDK repository from ANDROID_HOME and fails when that SDK has no API platforms
+# installed, as on hosted runners. Nothing here targets Android: clear the
+# variable for repository rules so that repository is always an empty stub.
+common --repo_env=ANDROID_HOME=
